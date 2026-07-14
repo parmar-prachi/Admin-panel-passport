@@ -1,32 +1,47 @@
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 
-// REGISTER PAGE
+//  REGISTER PAGE
 exports.registerPage = (req, res) => {
     res.render("signup");
 };
 
-// REGISTER :
-
+// REGISTER 
 exports.register = async (req, res) => {
     try {
-    
-        const emailInput = req.body.email ? req.body.email.trim().toLowerCase() : "";
-        const usernameInput = req.body.username ? req.body.username.trim() : "";
 
+        const emailInput = req.body.email
+            ? req.body.email.trim().toLowerCase()
+            : "";
+
+        const usernameInput = req.body.username
+            ? req.body.username.trim()
+            : "";
+
+        // Check Email
         const existingEmail = await User.findOne({ email: emailInput });
+
         if (existingEmail) {
-            return res.send("Email already exists ❌");
+            req.flash("error", "Email already exists!");
+
+            return res.redirect("/signup");
         }
 
-        const existingUsername = await User.findOne({ username: usernameInput });
+        // Check Username
+        const existingUsername = await User.findOne({
+            username: usernameInput
+        });
+
         if (existingUsername) {
-            return res.send("Username already taken ❌");
+            req.flash("error", "Username is already taken.");
+
+            return res.redirect("/signup");
         }
 
-        // Hash the plain password
+        // Hash Password
         const hashedPassword = await bcrypt.hash(req.body.password, 10);
 
+        // Create User
         await User.create({
             firstName: req.body.firstName,
             lastName: req.body.lastName,
@@ -35,62 +50,98 @@ exports.register = async (req, res) => {
             password: hashedPassword
         });
 
-        return res.redirect("/login");
+        res.redirect("/login");
 
     } catch (err) {
         console.log(err);
-        return res.status(500).send(err.message);
+        res.status(500).send(err.message);
     }
 };
 
-// LOGIN PAGE
-
+// LOGIN PAGE 
 exports.loginPage = (req, res) => {
     res.render("login");
 };
 
-// LOGIN USER
+//  LOGIN 
 exports.login = async (req, res) => {
+
     try {
-        // Sanitize the input to match how it's stored
-        const emailInput = req.body.email ? req.body.email.trim().toLowerCase() : "";
+
+        const emailInput = req.body.email
+            ? req.body.email.trim().toLowerCase()
+            : "";
+
         const passwordInput = req.body.password;
 
-        console.log("Looking for sanitized email:", emailInput);
-
-        const user = await User.findOne({ email: emailInput });
+        // Find User
+        const user = await User.findOne({
+            email: emailInput
+        });
 
         if (!user) {
-            return res.send("User not found ❌");
+            req.flash("error", "User not found.");
+
+            return res.redirect("/login");
         }
 
-        console.log("Email:", emailInput);
-        console.log("Entered Password:", passwordInput);
-        console.log("Stored Hash:", user.password);
-
-        const match = await bcrypt.compare(passwordInput, user.password);
-
-        console.log("Password Match:", match);
+        // Compare Password
+        const match = await bcrypt.compare(
+            passwordInput,
+            user.password
+        );
 
         if (!match) {
-            return res.send("Wrong password ❌");
+            req.flash("error", "Wrong Password!");
+
+            return res.redirect("/login");
         }
 
-        res.cookie("user", user._id, {
-            httpOnly: true,
-            maxAge: 24 * 60 * 60 * 1000
-        });
+        
+        // CREATE SESSION
+        
+
+        req.session.user = {
+            id: user._id,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            username: user.username,
+            email: user.email
+        };
+
+        console.log("Session Created :", req.session.user);
 
         return res.redirect("/dashboard");
 
     } catch (err) {
+
         console.log(err);
         return res.status(500).send(err.message);
+
     }
+
 };
 
-// LOGOUT
-exports.logout = (req, res) => { 
-    res.clearCookie("user");
-    return res.redirect("/login");
+//  LOGOUT 
+exports.logout = (req, res, next) => {
+
+    req.logout(function (err) {
+
+        if (err) {
+            return next(err);
+        }
+
+        req.session.destroy((err) => {
+
+            if (err) {
+                return next(err);
+            }
+
+            res.clearCookie("connect.sid");
+            res.redirect("/login");
+
+        });
+
+    });
+
 };
