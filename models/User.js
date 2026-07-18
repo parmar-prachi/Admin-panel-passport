@@ -32,10 +32,10 @@ const userSchema = new mongoose.Schema({
     address: { type: String },
     city: { type: String },
     state: { type: String },
-    pincode: { type: String },
+    pincode: { type: Number },
     education: { type: String },
     occupation: { type: String },
-    hobbies: { type: [String] }, 
+    hobbies: { type: [String] },
 
     joiningDate: {
         type: Date,
@@ -61,11 +61,18 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ["Super Admin", "Manager", "Employee"],
+        enum: [
+            "Super Admin",
+            "Admin",
+            "Manager",
+            "Employee"
+        ],
         default: "Employee"
-    },
+    }
 }, {
     timestamps: true
 });
 
-module.exports = mongoose.model("User", userSchema);
+module.exports =
+    mongoose.models.User ||
+    mongoose.model("User", userSchema);

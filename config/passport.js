@@ -1,58 +1,73 @@
 const passport = require("passport");
 const LocalStrategy = require("passport-local").Strategy;
+
 const bcrypt = require("bcryptjs");
-const User = require("../models/User");
+const User = require("../models/user");
 
 
-// Local Strategy
+
+// LOCAL STRATEGY
 
 
 passport.use(
+
     new LocalStrategy(
+
         {
             usernameField: "email",
             passwordField: "password"
         },
+
         async (email, password, done) => {
 
             try {
 
-                email = email.trim().toLowerCase();
+                const user = await User.findOne({
+                    email: email
+                });
 
-                const user = await User.findOne({ email });
 
                 if (!user) {
+
                     return done(null, false, {
-                        message: "Email not found"
+                        message: "Invalid Email or Password"
                     });
+
                 }
 
-                const match = await bcrypt.compare(
+
+                const isMatch = await bcrypt.compare(
                     password,
                     user.password
                 );
 
-                if (!match) {
+
+                if (!isMatch) {
+
                     return done(null, false, {
-                        message: "Wrong Password"
+                        message: "Invalid Email or Password"
                     });
+
                 }
+
 
                 return done(null, user);
 
-            } catch (err) {
 
-                return done(err);
+            } catch (error) {
+
+                return done(error);
 
             }
 
         }
+
     )
+
 );
 
 
-// Serialize User
-
+// SERIALIZE USER
 
 passport.serializeUser((user, done) => {
 
@@ -61,7 +76,7 @@ passport.serializeUser((user, done) => {
 });
 
 
-// Deserialize User
+// DESERIALIZE USER
 
 
 passport.deserializeUser(async (id, done) => {
@@ -72,12 +87,13 @@ passport.deserializeUser(async (id, done) => {
 
         done(null, user);
 
-    } catch (err) {
+    } catch (error) {
 
-        done(err);
+        done(error);
 
     }
 
 });
+
 
 module.exports = passport;

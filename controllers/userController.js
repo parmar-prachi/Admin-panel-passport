@@ -1,323 +1,352 @@
-const User = require("../models/User");
+const User = require("../models/user");
 const bcrypt = require("bcryptjs");
-const fs = require("fs");
-const path = require("path");
-
-const uploadPath = path.join(__dirname, "../uploads/users");
-
-if (!fs.existsSync(uploadPath)) {
-    fs.mkdirSync(uploadPath, { recursive: true });
-}
 
 
 
+// ADD USER PAGE
+exports.addUserPage = (req, res) => {
 
-exports.addUser = async (req, res) => {
-    try {
-        const currentUser = await User.findById(req.user._id);
+    res.render("users/addUser");
 
-        if (!currentUser) {
-            return res.redirect("/login");
-        }
-
-        res.render("add", {
-            user: currentUser   
-        });
-
-    } catch (err) {
-        console.log(err);
-        res.redirect("/login");
-    }
 };
 
 
+// INSERT USER
 exports.insertUser = async (req, res) => {
 
     try {
 
-        const user = await User.findById(req.user._id);
+        const {
+            firstName,
+            lastName,
+            username,
+            email,
+            password,
+            role,
+            status
+        } = req.body;
 
-        if (!user) {
 
-            req.flash("error", "User not found.");
-            return res.redirect("/login");
+        const existingUser = await User.findOne({
 
-        }
+            $or: [
+                { email },
+                { username }
+            ]
 
-        // Update Profile
-        user.firstName = req.body.firstName || user.firstName;
-        user.lastName = req.body.lastName || user.lastName;
-        user.mobile = req.body.mobile || user.mobile;
-        user.gender = req.body.gender || user.gender;
-        user.dob = req.body.dob || user.dob;
-        user.age = req.body.age || user.age;
-        user.address = req.body.address || user.address;
-        user.city = req.body.city || user.city;
-        user.state = req.body.state || user.state;
-        user.pincode = req.body.pincode || user.pincode;
-        user.education = req.body.education || user.education;
-        user.occupation = req.body.occupation || user.occupation;
-        user.joiningDate = req.body.joiningDate || user.joiningDate;
-        user.status = req.body.status || user.status;
+        });
 
-        user.hobbies = req.body.hobbies
-            ? req.body.hobbies.split(",").map(h => h.trim())
-            : user.hobbies;
 
-        // Update Image
-        if (req.file) {
+        if (existingUser) {
 
-            if (user.image && user.image !== "default.png") {
-
-                const imagePath = path.join(
-                    __dirname,
-                    "../uploads/users",
-                    user.image
-                );
-
-                if (fs.existsSync(imagePath)) {
-
-                    fs.unlinkSync(imagePath);
-
-                }
-
-            }
-
-            user.image = req.file.filename;
+            return res.send("User already exists");
 
         }
 
-        await user.save();
 
-        req.flash("success", "Profile updated successfully.");
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+
+        await User.create({
+
+            firstName,
+            lastName,
+            username,
+            email,
+            password: hashedPassword,
+            role,
+            status
+
+        });
+
+
+        res.redirect("/users");
+
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.send("Error inserting user");
+
+    }
+
+};
+
+
+// VIEW USERS
+exports.viewUsers = async (req, res) => {
+
+    try {
+
+        const users = await User.find();
+
+        res.render("table", {
+            users
+        });
+
+    } catch (error) {
+
+        console.log(error);
+
+        req.flash(
+            "error",
+            "Unable to load users."
+        );
 
         res.redirect("/dashboard");
 
-    } catch (err) {
-
-        console.log(err);
-
-        req.flash("error", "Something went wrong.");
-
-        res.redirect("back");
-
     }
 
 };
-
-
-// VIEW ALL USERS
-
-exports.viewUsers = async (req, res) => {
-    try {
-
-        const search = req.query.search || "";
-
-        const users = await User.find({
-            $or: [
-                { firstName: { $regex: search, $options: "i" } },
-                { lastName: { $regex: search, $options: "i" } },
-                { email: { $regex: search, $options: "i" } },
-                { username: { $regex: search, $options: "i" } }
-            ]
-        }).sort({ createdAt: -1 });
-
-        res.render("table", { users, search });
-
-    } catch (err) {
-        console.log(err);
-        res.status(500).send(err.message);
-    }
-};
-
-
-// SINGLE USER
-
-exports.getSingleUser = async (req, res) => {
-    try {
-
-        const user = await User.findById(req.params.id);
-
-        if (!user) {
-            req.flash("error", "User not found.");
-
-            return res.redirect("/login");
-        }
-
-        res.render("view", { user });
-
-    } catch (err) {
-        console.log(err);
-        res.status(500).send("Server Error");
-    }
-};
-
-
 // EDIT USER PAGE
+exports.editUserPage = async (req, res) => {
 
-exports.editUser = async (req, res) => {
     try {
 
-        const user = await User.findById(req.params.id);
+        const user = await User.findById(
+            req.params.id
+        );
 
         if (!user) {
+
+            req.flash(
+                "error",
+                "User not found."
+            );
+
             return res.redirect("/users");
+
         }
 
-        res.render("edit", { user });
+        res.render(
+            "edit-user",
+            {
+                user
+            }
+        );
 
-    } catch (err) {
-        console.log(err);
+    } catch (error) {
+
+        console.log(error);
+
+        req.flash(
+            "error",
+            "Unable to load user."
+        );
+
         res.redirect("/users");
+
     }
+
 };
 
 
 // UPDATE USER
-
 exports.updateUser = async (req, res) => {
 
     try {
 
-        const user = await User.findById(req.params.id);
+        const {
+            firstName,
+            lastName,
+            mobile,
+            gender,
+            dob,
+            age,
+            address,
+            city,
+            state,
+            pincode,
+            education,
+            occupation,
+            hobbies,
+            joiningDate,
+            status,
+            role
+        } = req.body;
+
+
+        const user = await User.findById(
+            req.params.id
+        );
+
 
         if (!user) {
 
-            req.flash("error", "User not found.");
+            req.flash(
+                "error",
+                "User not found."
+            );
+
             return res.redirect("/users");
 
         }
 
 
-        // Check duplicate username
-        const existingUsername = await User.findOne({
-            username: req.body.username.trim(),
-            _id: { $ne: req.params.id }
-        });
+        // ROLE PERMISSION CHECK
 
-        if (existingUsername) {
+        const allowedRoles = {
 
-            req.flash("error", "Username already exists.");
-            return res.redirect("back");
+            "Super Admin": [
+                "Admin",
+                "Manager",
+                "Employee"
+            ],
+
+            "Admin": [
+                "Manager",
+                "Employee"
+            ],
+
+            "Manager": [
+                "Employee"
+            ]
+
+        };
+
+
+        const currentRole = req.user.role;
+
+
+        if (
+            !allowedRoles[currentRole] ||
+            !allowedRoles[currentRole].includes(role)
+        ) {
+
+            req.flash(
+                "error",
+                "You are not allowed to assign this role."
+            );
+
+            return res.redirect(
+                `/users/edit/${req.params.id}`
+            );
 
         }
 
 
-        // Check duplicate email
-        const existingEmail = await User.findOne({
-            email: req.body.email.trim().toLowerCase(),
-            _id: { $ne: req.params.id }
-        });
+        // UPDATE USER DETAILS
 
-        if (existingEmail) {
+        user.firstName = firstName;
 
-            req.flash("error", "Email already exists.");
-            return res.redirect("back");
+        user.lastName = lastName;
 
-        }
+        user.mobile = mobile;
 
+        user.gender = gender;
 
-        // Update fields
-        user.firstName = req.body.firstName || user.firstName;
-        user.lastName = req.body.lastName || user.lastName;
-        user.username = req.body.username || user.username;
-        user.email = req.body.email || user.email;
-        user.mobile = req.body.mobile || user.mobile;
-        user.gender = req.body.gender || user.gender;
-        user.dob = req.body.dob || user.dob;
-        user.age = req.body.age || user.age;
-        user.address = req.body.address || user.address;
-        user.city = req.body.city || user.city;
-        user.state = req.body.state || user.state;
-        user.pincode = req.body.pincode || user.pincode;
-        user.education = req.body.education || user.education;
-        user.occupation = req.body.occupation || user.occupation;
-        user.joiningDate = req.body.joiningDate || user.joiningDate;
-        user.status = req.body.status || user.status;
+        user.dob = dob;
 
-        // Only Super Admin can change role
-        if (req.user.role === "Super Admin") {
-            user.role = req.body.role || user.role;
-        }
+        user.age = age;
 
-        // Hobbies
-        user.hobbies = req.body.hobbies
-            ? req.body.hobbies.split(",").map(h => h.trim())
-            : user.hobbies;
+        user.address = address;
 
+        user.city = city;
 
-        // Update Image
+        user.state = state;
+
+        user.pincode = pincode;
+
+        user.education = education;
+
+        user.occupation = occupation;
+
+        user.hobbies = hobbies;
+
+        user.joiningDate = joiningDate;
+
+        user.status = status;
+
+        user.role = role;
+
         if (req.file) {
 
-            if (user.image && user.image !== "default.png") {
-
-                const imagePath = path.join(
-                    __dirname,
-                    "../uploads/users",
-                    user.image
-                );
-
-                if (fs.existsSync(imagePath)) {
-
-                    fs.unlinkSync(imagePath);
-
-                }
-
-            }
-
-            user.image = req.file.filename;
+            user.image =
+                req.file.filename;
 
         }
-
-
+        
         await user.save();
 
-        req.flash("success", "User updated successfully.");
+
+        req.flash(
+            "success",
+            "User profile updated successfully!"
+        );
+
+
+        res.redirect(
+            `/users/${user._id}`
+        );
+
+
+    } catch (error) {
+
+        console.log(error);
+
+        req.flash(
+            "error",
+            "Failed to update user."
+        );
 
         res.redirect("/users");
-
-    } catch (err) {
-
-        console.log(err);
-
-        req.flash("error", "Something went wrong.");
-
-        res.redirect("back");
 
     }
 
 };
 
+
 // DELETE USER
-
 exports.deleteUser = async (req, res) => {
+
     try {
-
-        const user = await User.findById(req.params.id);
-
-        if (!user) {
-            return res.redirect("/users");
-        }
-
-        if (user.image && user.image !== "default.png") {
-
-            const imagePath = path.join(
-                __dirname,
-                "../uploads/users",
-                user.image
-            );
-
-            if (fs.existsSync(imagePath)) {
-                fs.unlinkSync(imagePath);
-            }
-        }
 
         await User.findByIdAndDelete(req.params.id);
 
         res.redirect("/users");
 
-    } catch (err) {
-        console.log(err);
-        res.status(500).send(err.message);
+    } catch (error) {
+
+        console.log(error);
+
+        res.send("Error deleting user");
+
     }
+
+};
+exports.viewUser = async (req, res) => {
+
+    try {
+
+        const user = await User.findById(req.params.id);
+
+        if (!user) {
+
+            req.flash(
+                "error",
+                "User not found."
+            );
+
+            return res.redirect("/users");
+
+        }
+
+        res.render("view", {
+            user
+        });
+
+    } catch (error) {
+
+        console.log(error);
+
+        req.flash(
+            "error",
+            "Unable to load user profile."
+        );
+
+        res.redirect("/users");
+
+    }
+
 };

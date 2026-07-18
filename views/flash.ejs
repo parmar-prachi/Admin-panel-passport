@@ -1,25 +1,16 @@
-<% if (success.length> 0) { %>
+<% if (success && success.length> 0) { %>
 
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-
-        <%= success[0] %>
-
-            <button type="button" class="btn-close" data-bs-dismiss="alert">
-            </button>
-
+    <div class="alert alert-success">
+        <%= success %>
     </div>
 
     <% } %>
 
-        <% if (error.length> 0) { %>
 
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <% if (error && error.length> 0) { %>
 
-                <%= error[0] %>
-
-                    <button type="button" class="btn-close" data-bs-dismiss="alert">
-                    </button>
-
+            <div class="alert alert-danger">
+                <%= error %>
             </div>
 
             <% } %>
